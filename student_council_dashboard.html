@@ -1,0 +1,734 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Student Council — Attendance Dashboard</title>
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<style>
+  :root {
+    --bg: #07090f;
+    --bg2: #0e1117;
+    --bg3: #151b25;
+    --bg4: #1c2433;
+    --border: rgba(255,255,255,0.07);
+    --border2: rgba(255,255,255,0.12);
+    --teal: #2dd4bf;
+    --teal-dim: rgba(45,212,191,0.12);
+    --teal-mid: rgba(45,212,191,0.25);
+    --amber: #fbbf24;
+    --amber-dim: rgba(251,191,36,0.12);
+    --rose: #fb7185;
+    --rose-dim: rgba(251,113,133,0.12);
+    --blue: #60a5fa;
+    --blue-dim: rgba(96,165,250,0.12);
+    --txt: #e2e8f0;
+    --txt2: #94a3b8;
+    --txt3: #4a5568;
+    --high: #2dd4bf;
+    --mod: #fbbf24;
+    --low: #fb7185;
+    --radius: 14px;
+    --radius-sm: 8px;
+  }
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  html { scroll-behavior: smooth; }
+  body {
+    font-family: 'Outfit', sans-serif;
+    background: var(--bg);
+    color: var(--txt);
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* Subtle grid pattern */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image:
+      linear-gradient(rgba(45,212,191,0.02) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(45,212,191,0.02) 1px, transparent 1px);
+    background-size: 48px 48px;
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  .wrapper { position: relative; z-index: 1; max-width: 1280px; margin: 0 auto; padding: 0 2rem 4rem; }
+
+  /* ── HEADER ── */
+  .site-header {
+    padding: 2.5rem 0 2rem;
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    border-bottom: 1px solid var(--border);
+    margin-bottom: 2.5rem;
+    animation: fadeDown .5s ease both;
+  }
+  .header-left { display: flex; flex-direction: column; gap: 6px; }
+  .logo-row { display: flex; align-items: center; gap: 12px; }
+  .logo-dot {
+    width: 10px; height: 10px; border-radius: 50%;
+    background: var(--teal);
+    box-shadow: 0 0 12px var(--teal);
+    animation: pulse 2.5s ease infinite;
+  }
+  @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:.4} }
+  .site-title { font-size: 1.55rem; font-weight: 700; color: var(--txt); letter-spacing: -0.02em; }
+  .site-sub { font-size: .85rem; color: var(--txt2); font-weight: 400; padding-left: 22px; }
+  .header-badge {
+    background: var(--teal-dim);
+    border: 1px solid rgba(45,212,191,0.2);
+    color: var(--teal);
+    font-size: .75rem;
+    font-weight: 600;
+    padding: 6px 14px;
+    border-radius: 999px;
+    letter-spacing: .04em;
+    text-transform: uppercase;
+  }
+
+  /* ── KPI CARDS ── */
+  .kpi-row {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 1rem;
+    margin-bottom: 2rem;
+    animation: fadeUp .5s .1s ease both;
+  }
+  .kpi {
+    background: var(--bg3);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 1.4rem 1.6rem;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    position: relative;
+    overflow: hidden;
+    transition: border-color .2s, transform .2s;
+  }
+  .kpi:hover { border-color: var(--border2); transform: translateY(-2px); }
+  .kpi::after {
+    content: '';
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 2px;
+  }
+  .kpi.teal::after { background: linear-gradient(90deg, var(--teal), transparent); }
+  .kpi.amber::after { background: linear-gradient(90deg, var(--amber), transparent); }
+  .kpi.blue::after { background: linear-gradient(90deg, var(--blue), transparent); }
+  .kpi.rose::after { background: linear-gradient(90deg, var(--rose), transparent); }
+  .kpi-icon { font-size: 1.25rem; margin-bottom: 2px; }
+  .kpi-val {
+    font-size: 2rem; font-weight: 700;
+    font-family: 'JetBrains Mono', monospace;
+    line-height: 1;
+    color: var(--txt);
+  }
+  .kpi.teal .kpi-val { color: var(--teal); }
+  .kpi.amber .kpi-val { color: var(--amber); }
+  .kpi.blue .kpi-val { color: var(--blue); }
+  .kpi.rose .kpi-val { color: var(--rose); }
+  .kpi-label { font-size: .8rem; color: var(--txt2); font-weight: 500; text-transform: uppercase; letter-spacing: .05em; }
+  .kpi-sub { font-size: .78rem; color: var(--txt3); }
+
+  /* ── CHART SECTION ── */
+  .chart-section {
+    background: var(--bg3);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 1.75rem;
+    margin-bottom: 2rem;
+    animation: fadeUp .5s .2s ease both;
+  }
+  .section-head {
+    display: flex; align-items: center; justify-content: space-between;
+    margin-bottom: 1.25rem;
+  }
+  .section-title {
+    font-size: 1rem; font-weight: 600; color: var(--txt);
+    display: flex; align-items: center; gap: 10px;
+  }
+  .section-title::before {
+    content: '';
+    display: inline-block;
+    width: 3px; height: 18px;
+    background: var(--teal);
+    border-radius: 2px;
+  }
+  .chart-legend {
+    display: flex; gap: 20px; align-items: center;
+    font-size: .75rem; color: var(--txt2);
+  }
+  .leg { display: flex; align-items: center; gap: 6px; }
+  .leg-sq { width: 10px; height: 10px; border-radius: 2px; }
+  .chart-wrap { position: relative; width: 100%; }
+
+  /* ── FILTER BAR ── */
+  .filter-bar {
+    display: flex; gap: 10px; margin-bottom: 1.25rem;
+    align-items: center; flex-wrap: wrap;
+    animation: fadeUp .5s .3s ease both;
+  }
+  .filter-label { font-size: .8rem; color: var(--txt2); font-weight: 500; margin-right: 4px; }
+  .filter-btn {
+    background: var(--bg3);
+    border: 1px solid var(--border);
+    color: var(--txt2);
+    font-family: 'Outfit', sans-serif;
+    font-size: .8rem;
+    font-weight: 500;
+    padding: 7px 16px;
+    border-radius: 999px;
+    cursor: pointer;
+    transition: all .2s;
+  }
+  .filter-btn:hover { border-color: var(--border2); color: var(--txt); }
+  .filter-btn.active { background: var(--teal-dim); border-color: rgba(45,212,191,.4); color: var(--teal); }
+  .search-wrap { margin-left: auto; position: relative; }
+  .search-input {
+    background: var(--bg3);
+    border: 1px solid var(--border);
+    color: var(--txt);
+    font-family: 'Outfit', sans-serif;
+    font-size: .85rem;
+    padding: 7px 16px 7px 36px;
+    border-radius: 999px;
+    outline: none;
+    width: 220px;
+    transition: border-color .2s;
+  }
+  .search-input:focus { border-color: rgba(45,212,191,.4); }
+  .search-icon {
+    position: absolute; left: 12px; top: 50%;
+    transform: translateY(-50%);
+    color: var(--txt3); font-size: .85rem; pointer-events: none;
+  }
+
+  /* ── STUDENT LIST ── */
+  .student-list {
+    display: flex; flex-direction: column; gap: 8px;
+    animation: fadeUp .5s .35s ease both;
+  }
+  .student-card {
+    background: var(--bg3);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    overflow: hidden;
+    transition: border-color .25s;
+  }
+  .student-card:hover { border-color: var(--border2); }
+  .student-card.is-open { border-color: rgba(45,212,191,.25); }
+
+  .student-header {
+    display: grid;
+    grid-template-columns: 44px 1fr 90px 110px 100px 80px 28px;
+    align-items: center;
+    gap: 12px;
+    padding: 1rem 1.25rem;
+    cursor: pointer;
+    user-select: none;
+    transition: background .15s;
+  }
+  .student-header:hover { background: rgba(255,255,255,.02); }
+
+  .rank-num {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: .8rem; color: var(--txt3); font-weight: 500;
+    text-align: center;
+  }
+  .student-info { display: flex; flex-direction: column; gap: 2px; }
+  .student-name { font-size: .97rem; font-weight: 600; color: var(--txt); }
+  .student-name.star { color: var(--amber); }
+  .star-badge {
+    display: inline-block;
+    font-size: .65rem; font-weight: 700;
+    background: var(--amber-dim);
+    color: var(--amber);
+    border: 1px solid rgba(251,191,36,.2);
+    padding: 1px 7px;
+    border-radius: 999px;
+    margin-left: 8px;
+    letter-spacing: .04em;
+    text-transform: uppercase;
+    vertical-align: middle;
+  }
+  .student-id { font-size: .72rem; color: var(--txt3); font-family: 'JetBrains Mono', monospace; }
+
+  .mtg-count {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: .88rem; color: var(--txt2);
+    text-align: center;
+  }
+  .mtg-fraction { font-size: .7rem; color: var(--txt3); }
+
+  .bar-cell { display: flex; flex-direction: column; gap: 4px; }
+  .mini-bar-bg {
+    height: 4px; background: rgba(255,255,255,.06);
+    border-radius: 2px; overflow: hidden;
+  }
+  .mini-bar-fill { height: 100%; border-radius: 2px; transition: width .8s cubic-bezier(.4,0,.2,1); }
+  .mini-pct { font-size: .7rem; color: var(--txt3); font-family: 'JetBrains Mono', monospace; }
+
+  .hours-val {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 1rem; font-weight: 600;
+    text-align: right;
+  }
+
+  .level-pill {
+    font-size: .68rem; font-weight: 700;
+    padding: 3px 10px; border-radius: 999px;
+    text-transform: uppercase; letter-spacing: .05em;
+    text-align: center;
+    white-space: nowrap;
+  }
+  .level-high { background: rgba(45,212,191,.12); color: var(--teal); border: 1px solid rgba(45,212,191,.2); }
+  .level-mod  { background: rgba(251,191,36,.12); color: var(--amber); border: 1px solid rgba(251,191,36,.2); }
+  .level-low  { background: rgba(251,113,133,.12); color: var(--rose); border: 1px solid rgba(251,113,133,.2); }
+
+  .chevron-btn {
+    width: 28px; height: 28px;
+    display: flex; align-items: center; justify-content: center;
+    color: var(--txt3);
+    transition: transform .25s, color .2s;
+    font-size: .8rem;
+  }
+  .is-open .chevron-btn { transform: rotate(180deg); color: var(--teal); }
+
+  /* ── EXPANDED PANEL ── */
+  .student-panel {
+    display: none;
+    background: var(--bg2);
+    border-top: 1px solid var(--border);
+    padding: 1.5rem;
+  }
+  .is-open .student-panel { display: block; animation: panelOpen .25s ease; }
+  @keyframes panelOpen { from { opacity:0; transform: translateY(-6px); } to { opacity:1; transform: none; } }
+
+  .panel-top {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 10px;
+    margin-bottom: 1.5rem;
+  }
+  .panel-stat {
+    background: var(--bg4);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    padding: .875rem 1rem;
+  }
+  .panel-stat-label { font-size: .72rem; color: var(--txt2); text-transform: uppercase; letter-spacing: .05em; margin-bottom: 5px; }
+  .panel-stat-val { font-size: 1.3rem; font-weight: 700; font-family: 'JetBrains Mono', monospace; color: var(--txt); }
+  .panel-stat-val.teal { color: var(--teal); }
+
+  .meetings-title {
+    font-size: .8rem; color: var(--txt2); font-weight: 500;
+    text-transform: uppercase; letter-spacing: .05em;
+    margin-bottom: .875rem;
+  }
+  .meetings-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+    gap: 6px;
+  }
+  .mtg-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 7px 12px;
+    border-radius: var(--radius-sm);
+    border: 1px solid var(--border);
+    font-size: .78rem;
+    transition: background .15s;
+  }
+  .mtg-row.present { background: rgba(45,212,191,.05); border-color: rgba(45,212,191,.1); }
+  .mtg-row.absent { background: rgba(255,255,255,.02); opacity: .55; }
+  .mtg-row:hover { background: rgba(255,255,255,.04); }
+  .mtg-date { color: var(--txt2); font-family: 'JetBrains Mono', monospace; font-size: .72rem; }
+  .mtg-dur { color: var(--txt3); font-size: .72rem; }
+  .mtg-status {
+    font-size: .65rem; font-weight: 700;
+    padding: 2px 8px; border-radius: 999px;
+    text-transform: uppercase; letter-spacing: .04em;
+    white-space: nowrap;
+  }
+  .status-p { background: rgba(45,212,191,.15); color: var(--teal); }
+  .status-a { background: rgba(255,255,255,.05); color: var(--txt3); }
+
+  /* ── FOOTER ── */
+  .dash-footer {
+    border-top: 1px solid var(--border);
+    margin-top: 3rem;
+    padding-top: 1.5rem;
+    display: flex; align-items: center; justify-content: space-between;
+    font-size: .75rem; color: var(--txt3);
+    animation: fadeUp .5s .5s ease both;
+  }
+
+  /* ── ANIMATIONS ── */
+  @keyframes fadeDown { from { opacity:0; transform: translateY(-12px); } to { opacity:1; transform: none; } }
+  @keyframes fadeUp   { from { opacity:0; transform: translateY(14px);  } to { opacity:1; transform: none; } }
+
+  .empty-msg { text-align:center; padding: 3rem; color: var(--txt3); font-size: .9rem; }
+
+  @media (max-width: 900px) {
+    .kpi-row { grid-template-columns: repeat(2,1fr); }
+    .student-header { grid-template-columns: 36px 1fr 70px 80px 50px 20px; }
+    .bar-cell { display: none; }
+    .panel-top { grid-template-columns: repeat(2,1fr); }
+  }
+  @media (max-width: 600px) {
+    .wrapper { padding: 0 1rem 3rem; }
+    .kpi-row { grid-template-columns: 1fr 1fr; }
+    .student-header { grid-template-columns: 30px 1fr 60px 50px 20px; }
+    .mtg-count { display: none; }
+    .meetings-grid { grid-template-columns: 1fr 1fr; }
+  }
+</style>
+</head>
+<body>
+<div class="wrapper">
+
+  <!-- HEADER -->
+  <header class="site-header">
+    <div class="header-left">
+      <div class="logo-row">
+        <div class="logo-dot"></div>
+        <span class="site-title">Student Council — Attendance Dashboard</span>
+      </div>
+      <span class="site-sub">Academic Year 2025–2026 &nbsp;·&nbsp; Instructor: Ustadha Laura Eissa &nbsp;·&nbsp; 18 students tracked</span>
+    </div>
+    <div class="header-badge">Live Report</div>
+  </header>
+
+  <!-- KPIs -->
+  <div class="kpi-row" id="kpiRow"></div>
+
+  <!-- CHART -->
+  <div class="chart-section">
+    <div class="section-head">
+      <span class="section-title">Service Hours — All Students</span>
+      <div class="chart-legend">
+        <span class="leg"><span class="leg-sq" style="background:var(--teal)"></span>High (≥25 mtgs)</span>
+        <span class="leg"><span class="leg-sq" style="background:var(--amber)"></span>Moderate (11–24)</span>
+        <span class="leg"><span class="leg-sq" style="background:var(--rose)"></span>Low (≤10)</span>
+      </div>
+    </div>
+    <div class="chart-wrap" id="chartWrap">
+      <canvas id="hoursChart" role="img" aria-label="Horizontal bar chart showing service hours for all 18 students, sorted from highest to lowest. Yusuf Omar leads with 32 hours."></canvas>
+    </div>
+  </div>
+
+  <!-- FILTER + SEARCH -->
+  <div class="filter-bar">
+    <span class="filter-label">Filter:</span>
+    <button class="filter-btn active" data-filter="all">All Students</button>
+    <button class="filter-btn" data-filter="High">High</button>
+    <button class="filter-btn" data-filter="Moderate">Moderate</button>
+    <button class="filter-btn" data-filter="Low">Low</button>
+    <div class="search-wrap">
+      <span class="search-icon">⌕</span>
+      <input type="text" class="search-input" id="searchInput" placeholder="Search student…">
+    </div>
+  </div>
+
+  <!-- STUDENT LIST -->
+  <div class="section-title" style="margin-bottom:1rem; font-size:.9rem; animation: fadeUp .5s .3s ease both;">
+    Student Breakdown
+    <span style="font-size:.75rem; font-weight:400; color:var(--txt3); margin-left:8px">Click any student to expand</span>
+  </div>
+  <div class="student-list" id="studentList"></div>
+
+  <!-- FOOTER -->
+  <footer class="dash-footer">
+    <span>3 meetings excluded — no recordings (24–25 Feb, 26 Feb, 03 Mar 2026) &nbsp;·&nbsp; 25 Nov duplicate merged</span>
+    <span>Generated automatically from council records</span>
+  </footer>
+</div>
+
+<script>
+const MEETINGS = [
+  {id:'M1', date:'30 Sep 2025', day:'Tue', dur:50},
+  {id:'M2', date:'07 Oct 2025', day:'Tue', dur:56},
+  {id:'M3', date:'14 Oct 2025', day:'Tue', dur:61},
+  {id:'M4', date:'16 Oct 2025', day:'Thu', dur:52},
+  {id:'M5', date:'21 Oct 2025', day:'Tue', dur:67},
+  {id:'M6', date:'23 Oct 2025', day:'Thu', dur:58},
+  {id:'M7', date:'30 Oct 2025', day:'Thu', dur:51},
+  {id:'M8', date:'05 Nov 2025', day:'Tue', dur:60},
+  {id:'M9', date:'06 Nov 2025', day:'Thu', dur:42},
+  {id:'M10',date:'11 Nov 2025', day:'Tue', dur:54},
+  {id:'M11',date:'13 Nov 2025', day:'Thu', dur:55},
+  {id:'M12',date:'18 Nov 2025', day:'Tue', dur:50},
+  {id:'M13',date:'20 Nov 2025', day:'Thu', dur:43},
+  {id:'M14',date:'25 Nov 2025', day:'Tue', dur:75},
+  {id:'M15',date:'04 Dec 2025', day:'Thu', dur:52},
+  {id:'M16',date:'09 Dec 2025', day:'Tue', dur:50},
+  {id:'M17',date:'11 Dec 2025', day:'Thu', dur:26},
+  {id:'M18',date:'16 Dec 2025', day:'Tue', dur:52},
+  {id:'M19',date:'18 Dec 2025', day:'Thu', dur:68},
+  {id:'M20',date:'23 Dec 2025', day:'Tue', dur:67},
+  {id:'M21',date:'06 Jan 2026', day:'Tue', dur:61},
+  {id:'M22',date:'08 Jan 2026', day:'Thu', dur:80},
+  {id:'M23',date:'13 Jan 2026', day:'Tue', dur:54},
+  {id:'M24',date:'15 Jan 2026', day:'Thu', dur:37},
+  {id:'M25',date:'20 Jan 2026', day:'Tue', dur:72},
+  {id:'M26',date:'22 Jan 2026', day:'Thu', dur:58},
+  {id:'M27',date:'27 Jan 2026', day:'Tue', dur:43},
+  {id:'M28',date:'03 Feb 2026', day:'Tue', dur:33},
+  {id:'M29',date:'10 Feb 2026', day:'Tue', dur:52},
+  {id:'M30',date:'12 Feb 2026', day:'Thu', dur:70},
+  {id:'M31',date:'05 Mar 2026', day:'Thu', dur:70},
+  {id:'M32',date:'26 Mar 2026', day:'Thu', dur:33},
+  {id:'M33',date:'31 Mar 2026', day:'Tue', dur:43},
+  {id:'M34',date:'02 Apr 2026', day:'Thu', dur:31},
+  {id:'M35',date:'07 Apr 2026', day:'Tue', dur:28},
+  {id:'M36',date:'09 Apr 2026', day:'Thu', dur:64},
+  {id:'M37',date:'14 Apr 2026', day:'Tue', dur:28}
+];
+
+const MMAP = {};
+MEETINGS.forEach(m => MMAP[m.id] = m);
+
+const RAW = [
+  {name:'Yusuf Omar',        att:['M1','M2','M3','M4','M5','M6','M7','M8','M9','M10','M11','M12','M13','M14','M15','M16','M18','M19','M20','M21','M22','M23','M24','M25','M26','M27','M28','M29','M30','M31','M32','M33','M34','M35','M36','M37']},
+  {name:'Fatima Alramadan',  att:['M1','M2','M3','M4','M5','M6','M7','M8','M10','M11','M12','M13','M14','M15','M16','M17','M18','M19','M20','M21','M22','M23','M24','M25','M26','M28','M29','M31','M32','M33','M34','M36','M37']},
+  {name:'Fatima Kouser',     att:['M1','M2','M5','M6','M7','M8','M9','M10','M11','M12','M13','M14','M15','M16','M17','M18','M20','M21','M22','M23','M24','M25','M26','M27','M28','M29','M30','M31','M32','M33','M34','M35','M37']},
+  {name:'Mahnoor Imran',     att:['M1','M2','M3','M4','M5','M7','M8','M9','M10','M11','M13','M14','M15','M16','M17','M18','M19','M20','M21','M23','M24','M25','M26','M27','M28','M29','M30','M31','M32','M34','M35','M37']},
+  {name:'Huzaifa Imran',     att:['M1','M2','M3','M4','M5','M6','M7','M8','M9','M11','M12','M14','M15','M16','M17','M18','M21','M23','M24','M25','M26','M27','M28','M30','M31','M32','M33','M35','M36','M37']},
+  {name:'Noori Seyal Campbell',att:['M1','M3','M6','M8','M11','M12','M13','M14','M15','M16','M18','M19','M20','M21','M23','M24','M25','M26','M28','M29','M30','M31','M33','M35','M37']},
+  {name:'Meerub Shakoor',    att:['M11','M12','M13','M14','M15','M18','M19','M20','M21','M22','M23','M24','M25','M26','M27','M28','M29','M30','M31','M32','M35','M36','M37']},
+  {name:'Layla Aslam',       att:['M14','M15','M16','M17','M18','M21','M22','M23','M24','M25','M26','M27','M28','M29','M30','M31','M32','M33','M34','M35','M36','M37']},
+  {name:'Adam Omar',         att:['M1','M3','M4','M5','M6','M7','M8','M9','M10','M12','M15','M16','M17','M19','M24','M26','M27','M28','M29','M30']},
+  {name:'Layla Abdur-Rauf',  att:['M14','M15','M16','M17','M18','M20','M21','M22','M23','M25','M28','M29','M31','M32','M33','M34','M35','M36','M37']},
+  {name:'Fatimata Sylla',    att:['M1','M3','M4','M7','M9','M11','M13','M14','M16','M20','M21','M32','M34','M35']},
+  {name:'Janat Kashif',      att:['M4','M6','M7','M9','M15','M17','M18','M20','M28','M30','M31']},
+  {name:'Zainab Obaid',      att:['M1','M3','M4','M5','M8','M10','M12','M18','M21']},
+  {name:'Ahllam Nagi',       att:['M5','M6','M7','M8','M10','M12']},
+  {name:'Arees Kader',       att:['M1','M2','M5','M6','M7']},
+  {name:'Ronza Ghazzawi',    att:['M1','M3','M12']},
+  {name:'Miriam Gilani',     att:['M1','M3']},
+  {name:'Lma Alshugaa',      att:['M1','M7']}
+];
+
+function getLevel(n) {
+  if (n >= 25) return 'High';
+  if (n >= 11) return 'Moderate';
+  return 'Low';
+}
+
+const TOTAL_MTG = MEETINGS.length;
+const MAX_POSSIBLE = MEETINGS.reduce((s,m) => s + m.dur, 0);
+
+const STUDENTS = RAW.map((s, idx) => {
+  const attSet = new Set(s.att);
+  const totalMin = s.att.reduce((sum, id) => sum + (MMAP[id] ? MMAP[id].dur : 0), 0);
+  const hrs = totalMin / 60;
+  const n = s.att.length;
+  const avg = n > 0 ? totalMin / n : 0;
+  const lv = getLevel(n);
+  return { ...s, attSet, totalMin, hrs, n, avg, lv, rank: idx + 1 };
+});
+
+const maxHrs = Math.max(...STUDENTS.map(s => s.hrs));
+const totalMtgsSum = STUDENTS.reduce((s, x) => s + x.n, 0);
+const avgMtgs = (totalMtgsSum / STUDENTS.length).toFixed(1);
+const topStudent = STUDENTS[0];
+
+// ── KPI ──────────────────────────────────────────────────
+const kpiRow = document.getElementById('kpiRow');
+const kpis = [
+  { cls:'teal', icon:'📋', val: TOTAL_MTG, label:'Total Meetings', sub:'Sep 2025 – Apr 2026' },
+  { cls:'amber', icon:'⭐', val: topStudent.hrs.toFixed(2)+'h', label:'Top Score', sub: topStudent.name },
+  { cls:'blue', icon:'👥', val: STUDENTS.length, label:'Students Tracked', sub:'All members' },
+  { cls:'rose', icon:'⏱', val: avgMtgs, label:'Avg Meetings / Student', sub:'Out of 37 sessions' }
+];
+kpis.forEach(k => {
+  kpiRow.innerHTML += `<div class="kpi ${k.cls}">
+    <div class="kpi-icon">${k.icon}</div>
+    <div class="kpi-val">${k.val}</div>
+    <div class="kpi-label">${k.label}</div>
+    <div class="kpi-sub">${k.sub}</div>
+  </div>`;
+});
+
+// ── CHART ─────────────────────────────────────────────────
+const sorted = [...STUDENTS].sort((a,b) => b.hrs - a.hrs);
+const BAR_H = Math.max(400, sorted.length * 36 + 80);
+document.getElementById('chartWrap').style.height = BAR_H + 'px';
+
+function levelColor(lv, alpha) {
+  if (lv === 'High')     return alpha ? `rgba(45,212,191,${alpha})` : '#2dd4bf';
+  if (lv === 'Moderate') return alpha ? `rgba(251,191,36,${alpha})` : '#fbbf24';
+  return alpha ? `rgba(251,113,133,${alpha})` : '#fb7185';
+}
+
+new Chart(document.getElementById('hoursChart'), {
+  type: 'bar',
+  data: {
+    labels: sorted.map(s => s.name),
+    datasets: [{
+      label: 'Service Hours',
+      data: sorted.map(s => parseFloat(s.hrs.toFixed(2))),
+      backgroundColor: sorted.map(s => levelColor(s.lv, 0.75)),
+      borderColor: sorted.map(s => levelColor(s.lv, 1)),
+      borderWidth: 1,
+      borderRadius: 6,
+      borderSkipped: false
+    }]
+  },
+  options: {
+    indexAxis: 'y',
+    responsive: true,
+    maintainAspectRatio: false,
+    animation: { duration: 1000, easing: 'easeOutQuart' },
+    plugins: {
+      legend: { display: false },
+      tooltip: {
+        backgroundColor: '#1c2433',
+        borderColor: 'rgba(255,255,255,0.1)',
+        borderWidth: 1,
+        titleColor: '#e2e8f0',
+        bodyColor: '#94a3b8',
+        callbacks: {
+          label: ctx => ` ${ctx.raw} hrs  (${sorted[ctx.dataIndex].n}/${TOTAL_MTG} meetings)`
+        }
+      }
+    },
+    scales: {
+      x: {
+        grid: { color: 'rgba(255,255,255,0.04)' },
+        ticks: {
+          color: '#4a5568',
+          font: { family: "'JetBrains Mono', monospace", size: 11 },
+          callback: v => v + 'h'
+        },
+        border: { color: 'rgba(255,255,255,0.06)' }
+      },
+      y: {
+        grid: { display: false },
+        ticks: {
+          color: '#94a3b8',
+          font: { family: "'Outfit', sans-serif", size: 12 }
+        },
+        border: { color: 'rgba(255,255,255,0.06)' }
+      }
+    }
+  }
+});
+
+// ── RENDER STUDENTS ────────────────────────────────────────
+function renderStudents(filter, search) {
+  const list = document.getElementById('studentList');
+  list.innerHTML = '';
+  let shown = 0;
+
+  STUDENTS.forEach((s, idx) => {
+    if (filter !== 'all' && s.lv !== filter) return;
+    if (search && !s.name.toLowerCase().includes(search.toLowerCase())) return;
+    shown++;
+
+    const isStar = s.rank === 1;
+    const lc = s.lv === 'High' ? 'level-high' : s.lv === 'Moderate' ? 'level-mod' : 'level-low';
+    const hrsColor = s.lv === 'High' ? 'var(--teal)' : s.lv === 'Moderate' ? 'var(--amber)' : 'var(--rose)';
+    const pct = ((s.hrs / maxHrs) * 100).toFixed(1);
+    const barColor = levelColor(s.lv, 1);
+    const attRate = ((s.n / TOTAL_MTG) * 100).toFixed(0);
+
+    // Meeting rows for ALL 37 meetings
+    let mtgHTML = '';
+    MEETINGS.forEach(m => {
+      const present = s.attSet.has(m.id);
+      const cls = present ? 'present' : 'absent';
+      const stCls = present ? 'status-p' : 'status-a';
+      const stLbl = present ? 'Present' : 'Absent';
+      const durStr = present ? m.dur + ' min' : '—';
+      mtgHTML += `<div class="mtg-row ${cls}">
+        <span class="mtg-date">${m.date}</span>
+        <span class="mtg-dur">${durStr}</span>
+        <span class="mtg-status ${stCls}">${stLbl}</span>
+      </div>`;
+    });
+
+    const card = document.createElement('div');
+    card.className = 'student-card';
+    card.dataset.name = s.name;
+    card.innerHTML = `
+      <div class="student-header" onclick="toggleCard(this)">
+        <span class="rank-num">#${s.rank}</span>
+        <div class="student-info">
+          <span class="student-name${isStar ? ' star' : ''}">${s.name}${isStar ? '<span class="star-badge">Top</span>' : ''}</span>
+          <span class="student-id">${s.n}/${TOTAL_MTG} meetings · ${attRate}% rate</span>
+        </div>
+        <div class="mtg-count">
+          <div style="font-size:1.1rem;font-weight:600;color:var(--txt)">${s.n}</div>
+          <div class="mtg-fraction">of ${TOTAL_MTG}</div>
+        </div>
+        <div class="bar-cell">
+          <div class="mini-bar-bg">
+            <div class="mini-bar-fill" style="width:${pct}%;background:${barColor}"></div>
+          </div>
+          <div class="mini-pct">${pct}%</div>
+        </div>
+        <div class="hours-val" style="color:${hrsColor}">${s.hrs.toFixed(2)}h</div>
+        <span class="level-pill ${lc}">${s.lv}</span>
+        <div class="chevron-btn">▾</div>
+      </div>
+      <div class="student-panel">
+        <div class="panel-top">
+          <div class="panel-stat">
+            <div class="panel-stat-label">Total service hours</div>
+            <div class="panel-stat-val teal">${s.hrs.toFixed(2)} hrs</div>
+          </div>
+          <div class="panel-stat">
+            <div class="panel-stat-label">Total minutes</div>
+            <div class="panel-stat-val">${s.totalMin} min</div>
+          </div>
+          <div class="panel-stat">
+            <div class="panel-stat-label">Avg per meeting</div>
+            <div class="panel-stat-val">${s.avg.toFixed(1)} min</div>
+          </div>
+        </div>
+        <div class="meetings-title">All 37 meetings — attendance record</div>
+        <div class="meetings-grid">${mtgHTML}</div>
+      </div>
+    `;
+    list.appendChild(card);
+  });
+
+  if (shown === 0) {
+    list.innerHTML = '<div class="empty-msg">No students match the current filter.</div>';
+  }
+}
+
+function toggleCard(header) {
+  const card = header.closest('.student-card');
+  const wasOpen = card.classList.contains('is-open');
+  document.querySelectorAll('.student-card.is-open').forEach(c => c.classList.remove('is-open'));
+  if (!wasOpen) card.classList.add('is-open');
+}
+
+// FILTERS
+let activeFilter = 'all';
+let activeSearch = '';
+document.querySelectorAll('.filter-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    activeFilter = btn.dataset.filter;
+    renderStudents(activeFilter, activeSearch);
+  });
+});
+document.getElementById('searchInput').addEventListener('input', e => {
+  activeSearch = e.target.value;
+  renderStudents(activeFilter, activeSearch);
+});
+
+renderStudents('all', '');
+</script>
+</body>
+</html>
